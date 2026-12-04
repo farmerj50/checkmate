@@ -44,7 +44,7 @@ export default function PostDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050508] flex flex-col pb-safe">
+    <div className="min-h-screen bg-[#050508] flex flex-col pb-safe lg:pl-[220px]">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-[#050508]/90 backdrop-blur-md border-b border-white/5 px-4 py-4 flex items-center gap-3 flex-none">
         <button onClick={() => navigate(-1)} className="p-2 rounded-full bg-white/8">
