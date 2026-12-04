@@ -39,6 +39,8 @@ const NightOut = lazy(() => import('../pages/NightOut'));
 const NightOutDetail = lazy(() => import('../pages/NightOutDetail'));
 const NightOutHost = lazy(() => import('../pages/NightOutHost'));
 const NightOutCreate = lazy(() => import('../pages/NightOutCreate'));
+const Auctions = lazy(() => import('../pages/Auctions'));
+const AuctionDetail = lazy(() => import('../pages/AuctionDetail'));
 
 function AuthLoading() {
   return (
@@ -110,6 +112,10 @@ export default function AppRoutes() {
       <Route path="/night-out/create"       element={<PrivateRoute><NightOutCreate /></PrivateRoute>} />
       <Route path="/night-out/host/:hostId" element={<PrivateRoute><NightOutHost /></PrivateRoute>} />
       <Route path="/night-out/:eventId"     element={<PrivateRoute><NightOutDetail /></PrivateRoute>} />
+
+      {/* Date auctions */}
+      <Route path="/auctions"      element={<PrivateRoute><Auctions /></PrivateRoute>} />
+      <Route path="/auctions/:id"  element={<PrivateRoute><AuctionDetail /></PrivateRoute>} />
 
       {/* Dating (secondary — Discover stays at /dating, never rewritten) */}
       <Route path="/dating"         element={<PrivateRoute><Discover /></PrivateRoute>} />

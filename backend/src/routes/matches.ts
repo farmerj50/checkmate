@@ -3,9 +3,9 @@ import express from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
-import { notifyNewMatch } from '../lib/notifications';
 import { accessibleMatchWhere, visibleUserWhere } from '../lib/access';
 import { publicProfile, publicProfileSelect, messageSenderSelect } from '../lib/profiles';
+import { upsertMatch, announceMatch } from '../lib/matchCreation';
 
 const router = express.Router();
 
@@ -77,25 +77,9 @@ router.post('/like', authenticateToken, async (req: AuthenticatedRequest, res) =
 
     let match = null;
     if (mutualLike && !mutualLike.isPass) {
-      const [u1, u2] = [currentUser.id, receiverId].sort();
-      match = await prisma.match.upsert({
-        where: { user1Id_user2Id: { user1Id: u1, user2Id: u2 } },
-        update: { isActive: true },
-        create: { user1Id: u1, user2Id: u2 },
-        include: { user1: { select: publicProfileSelect }, user2: { select: publicProfileSelect } },
-      });
-
-      // Fire-and-forget push notifications to both users
-      notifyNewMatch(receiverId, currentUser.firstName).catch(() => {});
-      notifyNewMatch(currentUser.id, match.user1Id === currentUser.id ? match.user2.firstName : match.user1.firstName).catch(() => {});
-
-      // In-app notifications for the bell
-      prisma.notification.createMany({
-        data: [
-          { userId: receiverId,      type: 'NEW_MATCH', actorId: currentUser.id, matchId: match.id },
-          { userId: currentUser.id,  type: 'NEW_MATCH', actorId: receiverId,     matchId: match.id },
-        ],
-      }).catch(() => {});;
+      match = await upsertMatch(currentUser.id, receiverId);
+      // Push + NEW_MATCH bell notifications for both users (fire-and-forget)
+      announceMatch(match, currentUser, receiverId);
     }
 
     res.json({ like, match: match ? { ...match, user1: publicProfile(match.user1), user2: publicProfile(match.user2) } : null, isMatch: !!match });
