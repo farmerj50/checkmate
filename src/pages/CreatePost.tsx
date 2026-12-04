@@ -8,6 +8,7 @@ import { api, getAccessToken } from '../lib/api';
 import { useAuth } from '../contexts/auth';
 import VideoRecorder from '../components/VideoRecorder';
 import { socialService } from '../services/social';
+import { dareService } from '../services/dares';
 
 type Step = 'pick' | 'preview';
 type Mode = 'record' | 'upload';
@@ -40,7 +41,11 @@ function uploadVideo(file: File, token: string, onProgress: (pct: number) => voi
 export default function CreatePost() {
   const navigate = useNavigate();
   const location = useLocation();
-  const promptContext = (location.state as { prompt?: string } | null)?.prompt;
+  const navState = location.state as { prompt?: string; dareId?: string; dareText?: string } | null;
+  const promptContext = navState?.prompt;
+  // Dare-proof mode: after the post is created, attach it as proof for this dare.
+  const dareId = navState?.dareId;
+  const dareText = navState?.dareText;
   const { dbUser } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -108,7 +113,17 @@ export default function CreatePost() {
       const token = (await getAccessToken()) ?? '';
       const { url } = await uploadVideo(file, token, setUploadProgress);
       setPublishPhase('publishing');
-      await socialService.createPost({ videoUrl: url, caption: caption.trim() || undefined });
+      const post = await socialService.createPost({ videoUrl: url, caption: caption.trim() || undefined });
+      if (dareId) {
+        try {
+          await dareService.complete(dareId, post.id);
+          toast.success('Dare completed!');
+        } catch (err: unknown) {
+          toast.error(errorMessage(err, 'Your post is live, but the dare could not be marked complete'));
+        }
+        navigate('/dares');
+        return;
+      }
       toast.success('Post published!');
       navigate('/home');
     } catch (err: unknown) {
@@ -135,7 +150,7 @@ export default function CreatePost() {
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-white font-semibold text-base">New Post</h1>
+        <h1 className="text-white font-semibold text-base">{dareId ? 'Dare Proof' : 'New Post'}</h1>
         {step === 'preview' ? (
           <button
             onClick={publish}
@@ -182,6 +197,14 @@ export default function CreatePost() {
                   </button>
                 ))}
               </div>
+
+              {/* Dare context badge */}
+              {dareText && (
+                <div className="px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#ff4d8d]/10 to-[#8b5cf6]/10 border border-white/10">
+                  <p className="text-white/40 text-[10px] uppercase tracking-widest mb-0.5">Proof for dare</p>
+                  <p className="text-white/70 text-xs italic">"{dareText}"</p>
+                </div>
+              )}
 
               {/* Prompt context badge */}
               {promptContext && (

@@ -1,21 +1,8 @@
 import express from 'express';
-import Anthropic from '@anthropic-ai/sdk';
-import OpenAI from 'openai';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { getAnthropic, getOpenAI } from '../lib/ai';
 
 const router = express.Router();
-
-function getAnthropic(): Anthropic | null {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || key.startsWith('sk-ant-your')) return null;
-  return new Anthropic({ apiKey: key });
-}
-
-function getOpenAI(): OpenAI | null {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key || key.startsWith('sk-your')) return null;
-  return new OpenAI({ apiKey: key });
-}
 
 const SYSTEM_PROMPT = (contextBlock: string) =>
   `You are Vipi Studio AI — a professional content creator and video strategist for Vipi, a social dating app. You help creators produce compelling short-form video content.

@@ -152,3 +152,22 @@ export interface MatchingAlgorithmResult {
     preferenceScore: number;
   };
 }
+
+// ── Engagement: Daily Roast Check-In + Dares (additive) ──────────────────────
+export type MoodValue = 'GREAT' | 'MEH' | 'ROUGH' | 'WILD';
+export interface MoodCheckIn {
+  id: string;
+  mood: MoodValue;
+  generatedText: string;
+  postId: string | null;
+  date: string;
+}
+export type DareStatus = 'OPEN' | 'CLAIMED' | 'COMPLETED' | 'EXPIRED';
+export interface Dare {
+  id: string;
+  text: string;
+  status: DareStatus;
+  createdAt: string;
+  claimedById?: string | null;
+  proofPostId?: string | null;
+}

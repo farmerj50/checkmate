@@ -70,6 +70,9 @@ model User {
   profileViewsReceived ProfileView[] @relation("ProfileViewViewed")
   judgeRequests        JudgeSession[] @relation("JudgeRequester")
   judgeEvents          JudgeEvent[] @relation("JudgeActor")
+  moodCheckIns         MoodCheckIn[] @relation("MoodCheckInUser")
+  daresCreated         Dare[]        @relation("DareCreator")
+  daresClaimed         Dare[]        @relation("DareClaimant")
 
   @@map("users")
 }
@@ -318,6 +321,9 @@ model Post {
   // Self-relation: a post may be a reply to another post
   parent    Post?          @relation("PostReplies", fields: [parentPostId], references: [id])
   replies   Post[]         @relation("PostReplies")
+  // Inverse sides of the 1:1 links below (no columns on posts)
+  moodCheckIn MoodCheckIn?
+  dareProof   Dare?
 
   @@index([authorId])
   @@index([createdAt])
@@ -381,6 +387,8 @@ enum NotificationType {
   NEW_FOLLOWER
   POST_LIKED
   NEW_MATCH
+  DARE_CLAIMED
+  DARE_COMPLETED
 }
 
 // ── Dating: User Prompts ──────────────────────────────────────────────────────
@@ -434,4 +442,55 @@ model SavedPost {
   @@unique([postId, userId])
   @@index([userId, createdAt])
   @@map("saved_posts")
+}
+
+// ── Engagement: Daily Roast Check-In ─────────────────────────────────────────
+enum MoodValue {
+  GREAT
+  MEH
+  ROUGH
+  WILD
+}
+
+model MoodCheckIn {
+  id            String    @id @default(cuid())
+  userId        String
+  mood          MoodValue
+  generatedText String
+  postId        String?   @unique // the Post this check-in published as
+  date          DateTime  @default(now())
+
+  user User  @relation("MoodCheckInUser", fields: [userId], references: [id], onDelete: Cascade)
+  post Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([userId, date])
+  @@map("mood_checkins")
+}
+
+// ── Engagement: Dares ────────────────────────────────────────────────────────
+enum DareStatus {
+  OPEN
+  CLAIMED
+  COMPLETED
+  EXPIRED
+}
+
+model Dare {
+  id          String     @id @default(cuid())
+  creatorId   String     // never exposed via API responses (anonymous creation)
+  text        String
+  status      DareStatus @default(OPEN)
+  claimedById String?
+  proofPostId String?    @unique
+  createdAt   DateTime   @default(now())
+  claimedAt   DateTime?
+  completedAt DateTime?
+
+  creator   User  @relation("DareCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  claimant  User? @relation("DareClaimant", fields: [claimedById], references: [id], onDelete: SetNull)
+  proofPost Post? @relation(fields: [proofPostId], references: [id], onDelete: SetNull)
+
+  @@index([creatorId, status])
+  @@index([claimedById])
+  @@map("dares")
 }

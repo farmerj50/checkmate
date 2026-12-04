@@ -5,7 +5,7 @@
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserPlus, BadgeCheck, Loader2, Volume2, VolumeX, X, Search, Video as VideoIcon } from 'lucide-react';
+import { UserPlus, BadgeCheck, Loader2, Volume2, VolumeX, X, Search, Video as VideoIcon, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { normalizeAssetUrl } from '../utils/helpers';
@@ -129,6 +129,16 @@ export default function Explore() {
             />
           </div>
         </div>
+
+        {/* Dares entry point */}
+        <button
+          onClick={() => navigate('/dares')}
+          aria-label="Dares"
+          className="absolute top-4 right-4 z-20 flex items-center gap-1.5 p-2.5 sm:px-3.5 sm:py-2 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white text-sm font-semibold"
+        >
+          <Flame className="w-4 h-4 text-[#ff4d8d]" />
+          <span className="hidden sm:inline">Dares</span>
+        </button>
 
         <div
           ref={containerRef}

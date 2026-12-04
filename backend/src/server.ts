@@ -18,6 +18,8 @@ import premiumRoutes, { handleStripeWebhook } from './routes/premium';
 import aiRoutes from './routes/ai';
 import socialRoutes from './routes/social';
 import judgeRoutes from './routes/judge';
+import checkinRoutes from './routes/checkins';
+import dareRoutes from './routes/dares';
 import { setIo } from './lib/io';
 
 const app = express();
@@ -72,6 +74,8 @@ app.use('/api/premium', premiumRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/social', socialRoutes);
 app.use('/api/matches', judgeRoutes);
+app.use('/api/checkins', checkinRoutes);
+app.use('/api/dares', dareRoutes);
 
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'OK', timestamp: new Date().toISOString() });

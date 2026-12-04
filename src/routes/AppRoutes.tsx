@@ -39,6 +39,8 @@ const NightOut = lazy(() => import('../pages/NightOut'));
 const NightOutDetail = lazy(() => import('../pages/NightOutDetail'));
 const NightOutHost = lazy(() => import('../pages/NightOutHost'));
 const NightOutCreate = lazy(() => import('../pages/NightOutCreate'));
+const DailyCheckIn = lazy(() => import('../pages/DailyCheckIn'));
+const Dares = lazy(() => import('../pages/Dares'));
 
 function AuthLoading() {
   return (
@@ -98,6 +100,8 @@ export default function AppRoutes() {
       <Route path="/profile/:userId" element={<PrivateRoute><PublicProfile /></PrivateRoute>} />
       <Route path="/post/:postId"   element={<PrivateRoute><PostDetail /></PrivateRoute>} />
       <Route path="/studio"         element={<PrivateRoute><Studio /></PrivateRoute>} />
+      <Route path="/checkin"        element={<PrivateRoute><DailyCheckIn /></PrivateRoute>} />
+      <Route path="/dares"          element={<PrivateRoute><Dares /></PrivateRoute>} />
 
       {/* Marketplace (new vertical, frontend-only mock backend) */}
       <Route path="/marketplace"                element={<PrivateRoute><Marketplace /></PrivateRoute>} />

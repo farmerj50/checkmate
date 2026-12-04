@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BadgeCheck, Loader2, PlusSquare, Bell, Video, PartyPopper, ShoppingBag } from 'lucide-react';
+import { BadgeCheck, Loader2, PlusSquare, Bell, Video, PartyPopper, ShoppingBag, Sparkles } from 'lucide-react';
 import { api } from '../lib/api';
 import { useNotificationCount } from '../contexts/notificationCount';
 import { normalizeAssetUrl } from '../utils/helpers';
@@ -9,6 +9,7 @@ import ReplyThread from '../components/social/ReplyThread';
 import { socialService, type SocialPost } from '../services/social';
 import type { DailyPrompt } from '../types';
 import SaveButton from '../components/social/SaveButton';
+import { checkInService } from '../services/checkins';
 
 export default function HomeFeed() {
   const navigate = useNavigate();
@@ -25,6 +26,7 @@ export default function HomeFeed() {
   const [repliesPostId, setRepliesPostId] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const notifCount = useNotificationCount();
+  const [showCheckIn, setShowCheckIn] = useState(false);
 
   const fetchFeed = useCallback(async (cur?: string) => {
     try {
@@ -43,6 +45,9 @@ export default function HomeFeed() {
     fetchFeed().finally(() => setLoading(false));
     api.get<{ prompt: DailyPrompt | null }>('/users/daily-prompt')
       .then((d) => setDailyPrompt(d.prompt))
+      .catch(() => {});
+    checkInService.getToday()
+      .then((t) => setShowCheckIn(!t.checkedIn))
       .catch(() => {});
   }, [fetchFeed]);
 
@@ -137,6 +142,17 @@ export default function HomeFeed() {
           </button>
         </div>
       </div>
+
+      {/* Daily check-in nudge — hidden once today's check-in is done */}
+      {showCheckIn && (
+        <button
+          onClick={() => navigate('/checkin')}
+          className="fixed top-14 lg:top-4 left-1/2 lg:left-[calc(50%+110px)] -translate-x-1/2 z-20 flex items-center gap-1.5 px-4 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-semibold shadow-lg"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#ff4d8d]" />
+          How's your day going?
+        </button>
+      )}
 
       {/* Snap-scroll container — accounts for fixed header (52px) and bottom nav (64px) */}
       <div

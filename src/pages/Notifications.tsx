@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Loader2, Heart, UserPlus, MessageCircle } from 'lucide-react';
+import { Bell, Loader2, Heart, UserPlus, MessageCircle, Flame } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { normalizeAssetUrl } from '../utils/helpers';
 import { getSocket } from '../lib/socket';
@@ -14,6 +14,16 @@ const TYPE_META: Record<SocialNotification['type'], { icon: typeof Heart; color:
   POST_COMMENTED: { icon: MessageCircle,  color: '#06b6d4', label: 'commented on your post' },
   NEW_MATCH:      { icon: Heart,          color: '#f59e0b', label: 'matched with you 💕' },
 };
+
+// Dare notification types arrive from /api/dares; kept out of the existing
+// SocialNotification union (that exported type stays unchanged), so they're
+// looked up here, with a generic fallback so an unknown type never crashes the list.
+type NotificationMeta = (typeof TYPE_META)[keyof typeof TYPE_META];
+const EXTRA_TYPE_META: Record<string, NotificationMeta> = {
+  DARE_CLAIMED:   { icon: Flame, color: '#ff4d8d', label: 'took on your dare 🔥' },
+  DARE_COMPLETED: { icon: Flame, color: '#8b5cf6', label: 'completed your dare. Watch the proof' },
+};
+const FALLBACK_META: NotificationMeta = { icon: Bell, color: '#6b7280', label: 'sent you a notification' };
 
 export default function Notifications() {
   const navigate = useNavigate();
@@ -82,7 +92,7 @@ export default function Notifications() {
       ) : (
         <div>
           {notifications.map((n, i) => {
-            const meta   = TYPE_META[n.type];
+            const meta   = TYPE_META[n.type] ?? EXTRA_TYPE_META[n.type as string] ?? FALLBACK_META;
             const Icon   = meta.icon;
             const avatar = normalizeAssetUrl(n.actor?.profilePictures?.[0]);
 
