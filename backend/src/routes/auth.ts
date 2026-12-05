@@ -12,12 +12,42 @@ const profileConflict = {
   error: 'A profile already uses this email with a different sign-in. Use your original sign-in or contact support to reconnect your profile.',
 };
 
-async function emailHasProfile(email: string) {
+async function profileIdentityForEmail(email: string) {
   // Only inspect the authenticated email; never return the other profile's data.
-  return !!await prisma.user.findFirst({
+  return prisma.user.findFirst({
     where: { email: { equals: email.trim(), mode: 'insensitive' } },
-    select: { id: true },
+    select: { id: true, firebaseUid: true },
   });
+}
+
+async function reconnectLegacyDemoProfile(identity: {
+  uid: string;
+  email?: string;
+  emailVerified?: boolean;
+}) {
+  if (!identity.email) return null;
+  const profile = await profileIdentityForEmail(identity.email);
+  if (!profile) return null;
+
+  // Early production profiles could be created while the frontend was still in
+  // demo auth mode. A verified Firebase email is the ownership proof needed to
+  // replace only that synthetic identity. Never relink one real Firebase UID to
+  // another here; those conflicts still require an explicit support workflow.
+  if (!demoAuthEnabled() && identity.emailVerified && profile.firebaseUid.startsWith('demo_')) {
+    const linked = await prisma.user.updateMany({
+      where: { id: profile.id, firebaseUid: profile.firebaseUid },
+      data: { firebaseUid: identity.uid, lastActive: new Date() },
+    });
+    if (linked.count === 1) {
+      return prisma.user.findUnique({ where: { firebaseUid: identity.uid } });
+    }
+
+    // A concurrent request may have completed the same repair.
+    const current = await prisma.user.findUnique({ where: { firebaseUid: identity.uid } });
+    if (current) return current;
+  }
+
+  return false;
 }
 
 const RegisterSchema = z.object({
@@ -79,10 +109,14 @@ router.post('/register', authenticateToken, async (req: AuthenticatedRequest, re
 
     let user = await prisma.user.findUnique({ where: { firebaseUid } });
 
-    if (!user && await emailHasProfile(email)) {
-      // Another request may have just finished registering this same identity.
-      user = await prisma.user.findUnique({ where: { firebaseUid } });
-      if (!user) return res.status(409).json(profileConflict);
+    if (!user) {
+      const reconnected = await reconnectLegacyDemoProfile({ ...req.user!, email });
+      if (reconnected) user = reconnected;
+      else if (reconnected === false) {
+        // Another request may have just finished registering this same identity.
+        user = await prisma.user.findUnique({ where: { firebaseUid } });
+        if (!user) return res.status(409).json(profileConflict);
+      }
     }
     if (!user) {
       // Geocode location on registration
@@ -146,9 +180,13 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
     let user = await prisma.user.findUnique({
       where: { firebaseUid: req.user!.uid },
     });
-    if (!user && req.user!.email && await emailHasProfile(req.user!.email)) {
-      user = await prisma.user.findUnique({ where: { firebaseUid: req.user!.uid } });
-      if (!user) return res.status(409).json(profileConflict);
+    if (!user && req.user!.email) {
+      const reconnected = await reconnectLegacyDemoProfile(req.user!);
+      if (reconnected) user = reconnected;
+      else if (reconnected === false) {
+        user = await prisma.user.findUnique({ where: { firebaseUid: req.user!.uid } });
+        if (!user) return res.status(409).json(profileConflict);
+      }
     }
     res.json({ user });
   } catch (error) {

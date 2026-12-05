@@ -2,7 +2,9 @@ import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const db = vi.hoisted(() => ({ user: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() } }));
+const db = vi.hoisted(() => ({ user: {
+  findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(),
+} }));
 const identity = vi.hoisted(() => ({ uid: 'firebase-google-user', email: 'Member@Example.com', emailVerified: true }));
 vi.mock('../src/lib/prisma', () => ({ prisma: db }));
 vi.mock('../src/middleware/auth', () => ({
@@ -18,8 +20,10 @@ const app = express().use(express.json()).use('/api/auth', authRouter);
 beforeEach(() => {
   vi.resetAllMocks();
   identity.email = 'Member@Example.com';
+  identity.emailVerified = true;
   db.user.findUnique.mockResolvedValue(null);
   db.user.findFirst.mockResolvedValue(null);
+  db.user.updateMany.mockResolvedValue({ count: 0 });
 });
 
 describe('Profile lookup before onboarding', () => {
@@ -36,12 +40,40 @@ describe('Profile lookup before onboarding', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ user: null });
     expect(db.user.findFirst).toHaveBeenCalledWith({
-      where: { email: { equals: identity.email, mode: 'insensitive' } }, select: { id: true },
+      where: { email: { equals: identity.email, mode: 'insensitive' } },
+      select: { id: true, firebaseUid: true },
     });
   });
 
+  it('reconnects a verified Firebase account to its legacy demo profile', async () => {
+    const repaired = { id: 'legacy-profile', firebaseUid: identity.uid, email: identity.email };
+    db.user.findFirst.mockResolvedValue({ id: repaired.id, firebaseUid: 'demo_member_example_com' });
+    db.user.updateMany.mockResolvedValue({ count: 1 });
+    db.user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(repaired);
+
+    const response = await request(app).get('/api/auth/me');
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toEqual(repaired);
+    expect(db.user.updateMany).toHaveBeenCalledWith({
+      where: { id: repaired.id, firebaseUid: 'demo_member_example_com' },
+      data: { firebaseUid: identity.uid, lastActive: expect.any(Date) },
+    });
+  });
+
+  it('does not reconnect a legacy demo profile from an unverified email', async () => {
+    identity.emailVerified = false;
+    db.user.findFirst.mockResolvedValue({ id: 'legacy-profile', firebaseUid: 'demo_member_example_com' });
+
+    const response = await request(app).get('/api/auth/me');
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('auth/profile-conflict');
+    expect(db.user.updateMany).not.toHaveBeenCalled();
+  });
+
   it('returns a conflict instead of new-user status for an email on another identity', async () => {
-    db.user.findFirst.mockResolvedValue({ id: 'private-existing-profile' });
+    db.user.findFirst.mockResolvedValue({ id: 'private-existing-profile', firebaseUid: 'other-real-firebase-uid' });
     const response = await request(app).get('/api/auth/me');
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('auth/profile-conflict');
@@ -55,13 +87,14 @@ describe('Profile lookup before onboarding', () => {
     await request(app).get('/api/auth/me?email=target@example.com&firebaseUid=other-user');
     expect(db.user.findUnique).toHaveBeenCalledWith({ where: { firebaseUid: identity.uid } });
     expect(db.user.findFirst).toHaveBeenCalledWith({
-      where: { email: { equals: identity.email, mode: 'insensitive' } }, select: { id: true },
+      where: { email: { equals: identity.email, mode: 'insensitive' } },
+      select: { id: true, firebaseUid: true },
     });
   });
 
   it('recognizes the same identity if registration finishes during the lookup', async () => {
     db.user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'own-profile', firebaseUid: identity.uid });
-    db.user.findFirst.mockResolvedValue({ id: 'own-profile' });
+    db.user.findFirst.mockResolvedValue({ id: 'own-profile', firebaseUid: 'other-real-firebase-uid' });
     const response = await request(app).get('/api/auth/me');
     expect(response.status).toBe(200);
     expect(response.body.user.id).toBe('own-profile');

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { birthDateError, isSignupEmail, validateOnboarding } from '../../src/utils/onboarding';
 
-const db = vi.hoisted(() => ({ user: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() } }));
+const db = vi.hoisted(() => ({ user: {
+  findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(),
+} }));
 vi.mock('../src/lib/prisma', () => ({ prisma: db }));
 vi.mock('../src/lib/geocoding', () => ({ geocodeLocation: vi.fn().mockResolvedValue(null) }));
 import authRouter from '../src/routes/auth';
@@ -27,6 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.user.findUnique.mockResolvedValue(null);
   db.user.findFirst.mockResolvedValue(null);
+  db.user.updateMany.mockResolvedValue({ count: 0 });
   db.user.create.mockImplementation(async ({ data }) => ({ id: 'registration-fixture', ...data }));
 });
 
@@ -38,7 +41,9 @@ describe('Registration identity conflicts', () => {
   }
 
   it('stops a known email conflict before attempting to create another profile', async () => {
-    db.user.findFirst.mockResolvedValueOnce({ id: 'private-existing-profile' });
+    db.user.findFirst.mockResolvedValueOnce({
+      id: 'private-existing-profile', firebaseUid: 'other-real-firebase-uid',
+    });
     const res = await register();
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('auth/profile-conflict');
