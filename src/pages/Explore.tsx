@@ -4,8 +4,8 @@
  * DesktopSidebar/Navigation (lg: sidebar, mobile: bottom nav).
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { UserPlus, BadgeCheck, Loader2, Volume2, VolumeX, X, Search, Video as VideoIcon } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { UserPlus, BadgeCheck, Loader2, Volume2, VolumeX, X, Search, Video as VideoIcon, Gavel } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { normalizeAssetUrl } from '../utils/helpers';
@@ -128,6 +128,18 @@ export default function Explore() {
               className="w-full bg-black/50 backdrop-blur-md border border-white/10 rounded-full pl-9 pr-3 py-2 text-white text-sm placeholder-white/40 focus:outline-none focus:border-[#ff4d8d]/40 [color-scheme:dark]"
             />
           </div>
+          {/* Date auctions entry point — lives here rather than in the
+              5-item primary nav (no product decision to change that yet). */}
+          <Link
+            to="/auctions"
+            className="mt-2 inline-flex items-center gap-2 pl-2.5 pr-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#ff4d8d]/80 to-[#8b5cf6]/80 backdrop-blur-md text-white text-xs font-semibold shadow-lg"
+          >
+            <span className="relative flex w-2 h-2">
+              <span className="absolute inline-flex w-full h-full rounded-full bg-white opacity-75 animate-ping" />
+              <span className="relative inline-flex w-2 h-2 rounded-full bg-white" />
+            </span>
+            <Gavel className="w-3.5 h-3.5" /> Date auctions
+          </Link>
         </div>
 
         <div

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Loader2, Grid, MoreVertical, Flag, Ban } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -9,6 +9,9 @@ import { normalizeAssetUrl } from '../utils/helpers';
 import FollowButton from '../components/FollowButton';
 import ReportModal from '../components/ReportModal';
 import type { FollowStatus } from '../types';
+import { spaceApi } from '../features/space/api';
+import { ProfileSpaceRenderer } from '../features/space/ProfileSpaceRenderer';
+import type { PublishedSpace } from '../features/space/types';
 
 interface ProfileUser {
   id: string;
@@ -34,24 +37,38 @@ export default function PublicProfile() {
   const [menuOpen, setMenuOpen]     = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [blocking, setBlocking]     = useState(false);
+  const activeProfile = useRef(userId);
+  const [publishedSpace, setPublishedSpace] = useState<PublishedSpace | null>(null);
+  const [standardAppearance, setStandardAppearance] = useState(() => {
+    try { return localStorage.getItem('space-appearance') === 'standard'; } catch { return false; }
+  });
 
   useEffect(() => {
     if (!userId) return;
+    let active = true;
+    activeProfile.current = userId;
+    setLoading(true); setLoadingMorePosts(false); setUser(null); setPublishedSpace(null); setPosts([]); setFollowStatus(null);
     Promise.all([
       // Profile identity stays on the existing, unrelated /users route.
       api.get<{ user: ProfileUser }>(`/users/${userId}`).catch(() => null),
       socialService.getUserPosts(userId),
       socialService.getFollowStatus(userId),
+      spaceApi.capabilities().then(result => result.enabled
+        ? api.get<{ space: PublishedSpace | null }>(`/spaces/users/${userId}`)
+        : { space: null }),
     ])
-      .then(([userData, postsPage, fs]) => {
+      .then(([userData, postsPage, fs, spaceData]) => {
+        if (!active) return;
         setUser(userData?.user ?? null);
         setPosts(postsPage.items);
         setPostsCursor(postsPage.nextCursor);
         setPostsHasMore(!!postsPage.nextCursor);
         setFollowStatus(fs);
+        setPublishedSpace(spaceData.space);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [userId]);
 
   async function loadMorePosts() {
@@ -59,17 +76,19 @@ export default function PublicProfile() {
     setLoadingMorePosts(true);
     try {
       const page = await socialService.getUserPosts(userId, postsCursor);
+      if (activeProfile.current !== userId) return;
       setPosts((prev) => [...prev, ...page.items]);
       setPostsCursor(page.nextCursor);
       setPostsHasMore(!!page.nextCursor);
     } catch {
       // silent — matches the initial-load error handling above
     } finally {
-      setLoadingMorePosts(false);
+      if (activeProfile.current === userId) setLoadingMorePosts(false);
     }
   }
 
   const avatar = normalizeAssetUrl(user?.profilePictures?.[0]);
+  const spacePosts = [...(publishedSpace?.featuredPosts ?? []), ...posts.filter(post => !publishedSpace?.featuredPosts.some(featured => featured.id === post.id))];
 
   async function blockUser() {
     if (!userId || !user) return;
@@ -91,16 +110,19 @@ export default function PublicProfile() {
       {/* Header */}
       <div className="sticky top-0 z-10 bg-[#050508]/90 backdrop-blur-md border-b border-white/5 px-4 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <button onClick={() => navigate(-1)} className="p-2 rounded-full bg-white/8 flex-none">
+          <button onClick={() => navigate(-1)} aria-label="Go back" className="p-2 rounded-full bg-white/8 flex-none">
             <ArrowLeft className="w-5 h-5 text-white" />
           </button>
           <span className="text-white font-semibold truncate">{user?.firstName ?? '…'}</span>
+          {user?.isVerified && <BadgeCheck className="w-5 h-5 text-pink-400 shrink-0" aria-label="Verified profile" />}
         </div>
 
         {user && (
           <div className="relative flex-none">
             <button
               onClick={() => setMenuOpen((v) => !v)}
+              aria-label="Profile actions"
+              aria-expanded={menuOpen}
               disabled={blocking}
               className="p-2 rounded-full bg-white/8 disabled:opacity-50"
             >
@@ -137,6 +159,15 @@ export default function PublicProfile() {
         )}
       </div>
 
+      {!loading && user && publishedSpace && <div className="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm">Profile appearance</span>
+        <div className="flex gap-2">{[false, true].map(standard => <button key={String(standard)} aria-pressed={standardAppearance === standard}
+          className={`px-3 py-3 text-sm rounded-lg border ${standardAppearance === standard ? 'border-violet-300 bg-violet-400/20' : 'border-white/30'}`}
+          onClick={() => { setStandardAppearance(standard); try { localStorage.setItem('space-appearance', standard ? 'standard' : 'custom'); } catch { /* device storage is optional */ } }}>
+          {standard ? 'Standard appearance' : 'Custom appearance'}
+        </button>)}</div>
+      </div>}
+
       {loading ? (
         <div className="flex justify-center py-24"><Loader2 className="w-7 h-7 text-[#ff4d8d] animate-spin" /></div>
       ) : !user ? (
@@ -144,6 +175,11 @@ export default function PublicProfile() {
           <p className="text-white/40 text-sm">Profile not found</p>
           <button onClick={() => navigate(-1)} className="text-[#ff4d8d] text-sm">Go back</button>
         </div>
+      ) : publishedSpace ? (
+        <ProfileSpaceRenderer config={publishedSpace.config} profile={user} posts={spacePosts} standard={standardAppearance}
+          actions={followStatus && userId && <div className="space-follow-actions"><p className="mb-3">{followStatus.followerCount} followers · {followStatus.followingCount} following</p><FollowButton userId={userId} initialIsFollowing={followStatus.isFollowing}
+            onToggle={isFollowing => setFollowStatus(previous => previous ? { ...previous, isFollowing, followerCount: previous.followerCount + (isFollowing ? 1 : -1) } : previous)} /></div>}
+          footer={postsHasMore && <button onClick={loadMorePosts} disabled={loadingMorePosts} className="mt-4 px-5 py-3 rounded-lg border border-current">{loadingMorePosts ? 'Loading…' : 'Load more'}</button>} />
       ) : (
         <>
           {/* Profile header */}

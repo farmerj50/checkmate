@@ -70,6 +70,16 @@ model User {
   profileViewsReceived ProfileView[] @relation("ProfileViewViewed")
   judgeRequests        JudgeSession[] @relation("JudgeRequester")
   judgeEvents          JudgeEvent[] @relation("JudgeActor")
+  auctionsHosted          DateAuction[]            @relation("AuctionHost")
+  auctionBids             AuctionBid[]             @relation("AuctionBidder")
+  auctionEntranceRequests AuctionEntranceRequest[] @relation("AuctionEntranceRequester")
+  auctionQueueEntries     AuctionQueueEntry[]      @relation("AuctionQueueUser")
+  noShowRecordsAgainst    NoShowRecord[]           @relation("NoShowReported")
+  noShowRecordsFiled      NoShowRecord[]           @relation("NoShowReporter")
+
+  profileSpace         ProfileSpace?
+  spaceRevisions       ProfileSpaceRevision[]
+  spaceMedia           SpaceMedia[]
 
   @@map("users")
 }
@@ -128,6 +138,7 @@ model Match {
   user2    User      @relation("MatchUser2", fields: [user2Id], references: [id], onDelete: Cascade)
   messages Message[]
   judgeSession JudgeSession?
+  dateConfirmations DateConfirmation[]
 
   @@unique([user1Id, user2Id])
   @@map("matches")
@@ -220,6 +231,7 @@ model Report {
 
   reporter User @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   reported User @relation("ReportReported", fields: [reportedId], references: [id], onDelete: Cascade)
+  noShowDispute NoShowRecord?
 
   @@map("reports")
 }
@@ -253,6 +265,8 @@ enum ReportReason {
   SPAM
   UNDERAGE
   OTHER
+  MONEY_OR_GIFT_OFFER
+  NO_SHOW
 }
 
 enum ReportStatus {
@@ -381,6 +395,12 @@ enum NotificationType {
   NEW_FOLLOWER
   POST_LIKED
   NEW_MATCH
+  AUCTION_ENTRANCE_REQUEST
+  AUCTION_ENTRANCE_ACCEPTED
+  AUCTION_WON
+  AUCTION_BID_NOT_SELECTED
+  DATE_CONFIRMATION_PROMPT
+  ACCOUNTABILITY_RESTRICTED
 }
 
 // ── Dating: User Prompts ──────────────────────────────────────────────────────
@@ -434,4 +454,228 @@ model SavedPost {
   @@unique([postId, userId])
   @@index([userId, createdAt])
   @@map("saved_posts")
+}
+
+model ProfileSpace {
+  id                  String @id @default(cuid())
+  ownerId             String @unique
+  draft               Json
+  draftVersion        Int @default(0)
+  enabled             Boolean @default(false)
+  publishedRevisionId String? @unique
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  owner               User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  revisions           ProfileSpaceRevision[] @relation("SpaceRevisions")
+  publishedRevision   ProfileSpaceRevision? @relation("PublishedSpace", fields: [publishedRevisionId, id], references: [id, spaceId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, ownerId])
+  @@unique([publishedRevisionId, id])
+  @@map("profile_spaces")
+}
+
+model ProfileSpaceRevision {
+  id          String @id @default(cuid())
+  spaceId     String
+  ownerId     String
+  number      Int
+  config      Json
+  publishedAt DateTime @default(now())
+  createdById String
+  source      String @default("editor")
+  space       ProfileSpace @relation("SpaceRevisions", fields: [spaceId, ownerId], references: [id, ownerId], onDelete: Cascade)
+  owner       User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  publishedBy ProfileSpace? @relation("PublishedSpace")
+
+  @@unique([spaceId, number])
+  @@unique([id, spaceId])
+  @@index([ownerId, publishedAt])
+  @@map("profile_space_revisions")
+}
+
+enum SpaceMediaStatus {
+  PROCESSING
+  READY
+  FAILED
+  DELETED
+}
+
+model SpaceMedia {
+  id         String @id @default(cuid())
+  ownerId    String
+  storageKey String @unique
+  mediaType  String @default("image/webp")
+  width      Int?
+  height     Int?
+  bytes      Int?
+  status     SpaceMediaStatus @default(PROCESSING)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  owner      User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status, createdAt])
+  @@map("space_media")
+}
+
+// ── Dating: Daily Date Auction ───────────────────────────────────────────────
+enum AuctionStatus {
+  OPEN
+  RESOLVED
+  EXPIRED
+}
+
+enum BidStatus {
+  ACTIVE
+  REJECTED
+  WON
+}
+
+enum BidSource {
+  POOL
+  ENTRANCE
+}
+
+enum EntranceRequestStatus {
+  PENDING
+  ACCEPTED
+  DENIED
+}
+
+enum QueueEntryStatus {
+  WAITING
+  PROMOTED
+  EXPIRED
+}
+
+model DateAuction {
+  id           String        @id @default(cuid())
+  hostId       String
+  status       AuctionStatus @default(OPEN)
+  opensAt      DateTime      @default(now())
+  closesAt     DateTime
+  endedAt      DateTime? // set when resolved or expired; re-entry cooldown counts from here
+  winningBidId String?       @unique
+  createdAt    DateTime      @default(now())
+
+  host             User                     @relation("AuctionHost", fields: [hostId], references: [id], onDelete: Cascade)
+  bids             AuctionBid[]             @relation("AuctionBids")
+  entranceRequests AuctionEntranceRequest[]
+  queueEntries     AuctionQueueEntry[]
+  winningBid       AuctionBid?              @relation("WinningBid", fields: [winningBidId], references: [id], onDelete: SetNull)
+  dateConfirmation DateConfirmation?
+
+  @@index([hostId, status])
+  @@index([status, closesAt])
+  @@map("date_auctions")
+}
+
+model AuctionBid {
+  id        String    @id @default(cuid())
+  auctionId String
+  bidderId  String
+  text      String
+  source    BidSource
+  status    BidStatus @default(ACTIVE)
+  createdAt DateTime  @default(now())
+  removedAt DateTime?
+
+  auction    DateAuction  @relation("AuctionBids", fields: [auctionId], references: [id], onDelete: Cascade)
+  bidder     User         @relation("AuctionBidder", fields: [bidderId], references: [id], onDelete: Cascade)
+  wonAuction DateAuction? @relation("WinningBid")
+
+  @@unique([auctionId, bidderId])
+  @@index([auctionId, status, source])
+  @@map("auction_bids")
+}
+
+model AuctionEntranceRequest {
+  id          String                @id @default(cuid())
+  auctionId   String
+  requesterId String
+  status      EntranceRequestStatus @default(PENDING)
+  createdAt   DateTime              @default(now())
+  resolvedAt  DateTime?
+
+  auction   DateAuction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  requester User        @relation("AuctionEntranceRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([auctionId, requesterId])
+  @@index([auctionId, status])
+  @@map("auction_entrance_requests")
+}
+
+model AuctionQueueEntry {
+  id         String           @id @default(cuid())
+  auctionId  String
+  userId     String
+  text       String // bid text submitted up front; promoted as-is when a slot opens
+  status     QueueEntryStatus @default(WAITING)
+  createdAt  DateTime         @default(now())
+  promotedAt DateTime?
+
+  auction DateAuction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  user    User        @relation("AuctionQueueUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([auctionId, userId])
+  @@index([auctionId, status, createdAt])
+  @@map("auction_queue_entries")
+}
+
+// ── Dating: Date confirmation & no-show accountability ───────────────────────
+enum DateConfirmationStatus {
+  PENDING
+  CONFIRMED_BOTH
+  NO_SHOW_REPORTED
+  SILENT
+}
+
+enum NoShowDisputeStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model DateConfirmation {
+  id              String                 @id @default(cuid())
+  matchId         String
+  auctionId       String                 @unique
+  promptAt        DateTime               @default(now()) // "did it happen?" goes out at this time (match + 72h)
+  promptSentAt    DateTime? // set once the prompt notifications are sent, so they go out exactly once
+  windowClosesAt  DateTime // answers accepted until here (promptAt + 48h); then it resolves
+  hostConfirmed   Boolean?
+  bidderConfirmed Boolean?
+  status          DateConfirmationStatus @default(PENDING)
+  resolvedAt      DateTime?
+
+  match        Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  auction      DateAuction   @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  noShowRecord NoShowRecord?
+
+  @@index([status, promptAt])
+  @@index([status, windowClosesAt])
+  @@index([matchId, promptAt])
+  @@map("date_confirmations")
+}
+
+model NoShowRecord {
+  id                 String    @id @default(cuid())
+  dateConfirmationId String    @unique
+  reportedUserId     String // the person who allegedly no-showed
+  reporterUserId     String // the person who said the date didn't happen
+  createdAt          DateTime  @default(now())
+  expiresAt          DateTime // record stops counting toward the tier after this date (decay)
+  disputed           Boolean   @default(false)
+  disputedAt         DateTime?
+  disputeStatus      NoShowDisputeStatus @default(NONE)
+  disputeResolvedAt  DateTime?
+  disputeReportId    String? @unique
+
+  dateConfirmation DateConfirmation @relation(fields: [dateConfirmationId], references: [id], onDelete: Cascade)
+  reportedUser     User             @relation("NoShowReported", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reporterUser     User             @relation("NoShowReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  disputeReport    Report?          @relation(fields: [disputeReportId], references: [id], onDelete: SetNull)
+
+  @@index([reportedUserId, expiresAt])
+  @@map("no_show_records")
 }

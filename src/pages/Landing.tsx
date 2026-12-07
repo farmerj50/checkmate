@@ -2,20 +2,26 @@ import { Link } from "react-router-dom";
 import { Heart, ShieldCheck, Sparkles, MessageCircle, Users } from "lucide-react";
 import { motion, useReducedMotion, useAnimationFrame, useMotionValue, useTransform } from "framer-motion";
 import { useRef } from "react";
+import blackWomanNatural from "../assets/landing/black-woman-natural.webp";
+import blackWomanBraids from "../assets/landing/black-woman-braids.webp";
+import blackWomanShortNatural from "../assets/landing/black-woman-short-natural.webp";
+import blackManLocs from "../assets/landing/black-man-locs.webp";
+import blackManShortBeard from "../assets/landing/black-man-short-beard.webp";
+import blackManSaltPepper from "../assets/landing/black-man-salt-pepper.webp";
 
 // ── Bubble photos ─────────────────────────────────────────────────────────────
 const BUBBLES = [
-  { src: "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=300&h=300&fit=crop&crop=faces", size: 120, x: "8%",  y: "12%", delay: 0,    dur: 7,   z: 1,    drift: 28 },
+  { src: blackWomanNatural, size: 120, x: "8%",  y: "12%", delay: 0,    dur: 7,   z: 1,    drift: 28 },
   { src: "https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=300&h=300&fit=crop&crop=faces", size: 90,  x: "18%", y: "62%", delay: 1.2,  dur: 9,   z: 0.7,  drift: 18 },
-  { src: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&h=300&fit=crop&crop=faces", size: 150, x: "72%", y: "8%",  delay: 0.6,  dur: 8,   z: 1.2,  drift: 34 },
-  { src: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=300&h=300&fit=crop&crop=faces", size: 105, x: "82%", y: "55%", delay: 2,    dur: 7.5, z: 0.85, drift: 22 },
+  { src: blackManLocs, size: 150, x: "72%", y: "8%",  delay: 0.6,  dur: 8,   z: 1.2,  drift: 34 },
+  { src: blackWomanBraids, size: 105, x: "82%", y: "55%", delay: 2,    dur: 7.5, z: 0.85, drift: 22 },
   { src: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=300&h=300&fit=crop&crop=faces", size: 80,  x: "55%", y: "76%", delay: 1.5,  dur: 10,  z: 0.6,  drift: 14 },
-  { src: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&h=300&fit=crop&crop=faces", size: 115, x: "40%", y: "4%",  delay: 0.9,  dur: 9,   z: 0.9,  drift: 26 },
+  { src: blackManShortBeard, size: 115, x: "40%", y: "4%",  delay: 0.9,  dur: 9,   z: 0.9,  drift: 26 },
   { src: "https://images.unsplash.com/photo-1520813792240-56fc4a3765a7?w=300&h=300&fit=crop&crop=faces", size: 95,  x: "90%", y: "28%", delay: 3,    dur: 8,   z: 0.75, drift: 20 },
-  { src: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300&h=300&fit=crop&crop=faces", size: 130, x: "2%",  y: "40%", delay: 2.4,  dur: 11,  z: 1.1,  drift: 30 },
+  { src: blackWomanShortNatural, size: 130, x: "2%",  y: "40%", delay: 2.4,  dur: 11,  z: 1.1,  drift: 30 },
   { src: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=300&h=300&fit=crop&crop=faces", size: 78,  x: "62%", y: "40%", delay: 1.8,  dur: 7,   z: 0.5,  drift: 12 },
   { src: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&h=300&fit=crop&crop=faces", size: 110, x: "28%", y: "80%", delay: 0.3,  dur: 9.5, z: 0.95, drift: 24 },
-  { src: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop&crop=faces", size: 88,  x: "48%", y: "18%", delay: 4,    dur: 8.5, z: 0.65, drift: 16 },
+  { src: blackManSaltPepper, size: 88,  x: "48%", y: "18%", delay: 4,    dur: 8.5, z: 0.65, drift: 16 },
   { src: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&h=300&fit=crop&crop=faces", size: 68,  x: "35%", y: "55%", delay: 2.8,  dur: 6.5, z: 0.45, drift: 10 },
 ];
 
@@ -28,8 +34,8 @@ const pillars = [
 const features = [
   { icon: Sparkles,       title: "Smart Matching",  desc: "Compatibility scored by interests, values, and vibe." },
   { icon: MessageCircle,  title: "Icebreakers",     desc: "One-tap openers that actually get replies." },
-  { icon: ShieldCheck,    title: "Safety First",    desc: "Photo verification + instant block/report tools." },
-  { icon: Users,          title: "Real People",     desc: "Every profile manually reviewed before going live." },
+  { icon: ShieldCheck,    title: "Safety Controls", desc: "Straightforward tools to block and report unwanted behavior." },
+  { icon: Users,          title: "Real Connections", desc: "Video-first profiles help you get a better sense of each person." },
 ];
 
 // ── Floating bubble ───────────────────────────────────────────────────────────
@@ -249,8 +255,8 @@ export default function Landing() {
           <div>
             <h2 className="text-2xl md:text-3xl font-bold mb-2">A safer way to meet</h2>
             <p className="text-white/55 leading-relaxed max-w-2xl">
-              Every profile is photo-verified before it goes live. First messages are filtered for spam and harassment.
-              One-tap controls let you block, report, and undo — always.
+              You control who can reach you. One-tap tools let you block and report unwanted behavior,
+              while clear profile and conversation controls help you decide how to connect.
             </p>
           </div>
         </motion.div>

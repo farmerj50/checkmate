@@ -22,6 +22,7 @@ const Matches = lazy(() => import('../pages/Matches'));
 const Chat = lazy(() => import('../pages/Chat'));
 const MatchProfile = lazy(() => import('../pages/MatchProfile'));
 const Profile = lazy(() => import('../pages/Profile'));
+const YourSpace = lazy(() => import('../pages/YourSpace'));
 const Settings = lazy(() => import('../pages/Settings'));
 const Premium = lazy(() => import('../pages/Premium'));
 const HomeFeed = lazy(() => import('../pages/HomeFeed'));
@@ -39,6 +40,8 @@ const NightOut = lazy(() => import('../pages/NightOut'));
 const NightOutDetail = lazy(() => import('../pages/NightOutDetail'));
 const NightOutHost = lazy(() => import('../pages/NightOutHost'));
 const NightOutCreate = lazy(() => import('../pages/NightOutCreate'));
+const Auctions = lazy(() => import('../pages/Auctions'));
+const AuctionDetail = lazy(() => import('../pages/AuctionDetail'));
 
 function AuthLoading() {
   return (
@@ -96,6 +99,7 @@ export default function AppRoutes() {
       <Route path="/create"         element={<PrivateRoute><CreatePost /></PrivateRoute>} />
       <Route path="/notifications"  element={<PrivateRoute><Notifications /></PrivateRoute>} />
       <Route path="/profile/:userId" element={<PrivateRoute><PublicProfile /></PrivateRoute>} />
+      <Route path="/profile/space" element={<PrivateRoute><YourSpace /></PrivateRoute>} />
       <Route path="/post/:postId"   element={<PrivateRoute><PostDetail /></PrivateRoute>} />
       <Route path="/studio"         element={<PrivateRoute><Studio /></PrivateRoute>} />
 
@@ -110,6 +114,10 @@ export default function AppRoutes() {
       <Route path="/night-out/create"       element={<PrivateRoute><NightOutCreate /></PrivateRoute>} />
       <Route path="/night-out/host/:hostId" element={<PrivateRoute><NightOutHost /></PrivateRoute>} />
       <Route path="/night-out/:eventId"     element={<PrivateRoute><NightOutDetail /></PrivateRoute>} />
+
+      {/* Date auctions */}
+      <Route path="/auctions"      element={<PrivateRoute><Auctions /></PrivateRoute>} />
+      <Route path="/auctions/:id"  element={<PrivateRoute><AuctionDetail /></PrivateRoute>} />
 
       {/* Dating (secondary — Discover stays at /dating, never rewritten) */}
       <Route path="/dating"         element={<PrivateRoute><Discover /></PrivateRoute>} />

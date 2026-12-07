@@ -49,12 +49,19 @@ export default function Login() {
       await signInWithGoogle('login', email.trim() || undefined);
       navigate('/home');
     } catch (err: unknown) {
-      if (errorField(err, 'code') === 'auth/no-profile') {
+      const code = errorField(err, 'code');
+      if (code === 'auth/no-profile') {
         toast.error('Finish setting up your Vipi profile.');
         navigate('/onboarding');
         return;
       }
-      toast.error(errorMessage(err, 'Google sign in failed.'));
+      toast.error(
+        code === 'auth/account-exists-with-different-credential'
+          ? 'This email already uses another sign-in method. Sign in with your email and password, or reset your password.'
+          : code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was canceled.'
+          : errorMessage(err, 'Google sign in failed.')
+      );
     } finally {
       setGoogleLoading(false);
     }

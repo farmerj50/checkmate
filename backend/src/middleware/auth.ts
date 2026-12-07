@@ -11,6 +11,26 @@ export interface AuthIdentity {
 export interface AuthenticatedRequest extends Request { user?: AuthIdentity }
 export class AuthenticationUnavailable extends Error {}
 
+/**
+ * Check whether a UID still belongs to an account in the configured Firebase
+ * project. Authentication has already initialized the Admin app before routes
+ * call this helper. Unknown failures are allowed to bubble so profile recovery
+ * fails closed instead of reassigning an active account.
+ */
+export async function firebaseUserExists(uid: string): Promise<boolean> {
+  if (!getApps().length) throw new AuthenticationUnavailable('Authentication is not configured');
+  try {
+    await getAuth(getApp()).getUser(uid);
+    return true;
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+    if (code === 'auth/user-not-found') return false;
+    throw error;
+  }
+}
+
 export function demoAuthEnabled(): boolean {
   return ['development', 'test'].includes(process.env.NODE_ENV ?? '') &&
     process.env.DEMO_AUTH_ENABLED === 'true';

@@ -2,14 +2,14 @@ import express from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { authenticateToken, AuthenticatedRequest, demoAuthEnabled } from '../middleware/auth';
+import { authenticateToken, AuthenticatedRequest, demoAuthEnabled, firebaseUserExists } from '../middleware/auth';
 import { ageInYears } from '../lib/profiles';
 import { geocodeLocation } from '../lib/geocoding';
 
 const router = express.Router();
 const profileConflict = {
   code: 'auth/profile-conflict',
-  error: 'A profile already uses this email with a different sign-in. Use your original sign-in or contact support to reconnect your profile.',
+  error: 'A profile already uses this email with another active sign-in. Use your original sign-in method.',
 };
 
 async function profileIdentityForEmail(email: string) {
@@ -20,7 +20,7 @@ async function profileIdentityForEmail(email: string) {
   });
 }
 
-async function reconnectLegacyDemoProfile(identity: {
+async function reconnectVerifiedProfile(identity: {
   uid: string;
   email?: string;
   emailVerified?: boolean;
@@ -29,11 +29,13 @@ async function reconnectLegacyDemoProfile(identity: {
   const profile = await profileIdentityForEmail(identity.email);
   if (!profile) return null;
 
-  // Early production profiles could be created while the frontend was still in
-  // demo auth mode. A verified Firebase email is the ownership proof needed to
-  // replace only that synthetic identity. Never relink one real Firebase UID to
-  // another here; those conflicts still require an explicit support workflow.
-  if (!demoAuthEnabled() && identity.emailVerified && profile.firebaseUid.startsWith('demo_')) {
+  // A verified email may recover a legacy demo profile or a profile whose old
+  // Firebase account no longer exists (for example, after a Firebase project
+  // migration). Never replace an active Firebase identity automatically.
+  const reconnectable = !demoAuthEnabled() && identity.emailVerified && (
+    profile.firebaseUid.startsWith('demo_') || !(await firebaseUserExists(profile.firebaseUid))
+  );
+  if (reconnectable) {
     const linked = await prisma.user.updateMany({
       where: { id: profile.id, firebaseUid: profile.firebaseUid },
       data: { firebaseUid: identity.uid, lastActive: new Date() },
@@ -110,7 +112,7 @@ router.post('/register', authenticateToken, async (req: AuthenticatedRequest, re
     let user = await prisma.user.findUnique({ where: { firebaseUid } });
 
     if (!user) {
-      const reconnected = await reconnectLegacyDemoProfile({ ...req.user!, email });
+      const reconnected = await reconnectVerifiedProfile({ ...req.user!, email });
       if (reconnected) user = reconnected;
       else if (reconnected === false) {
         // Another request may have just finished registering this same identity.
@@ -181,7 +183,7 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
       where: { firebaseUid: req.user!.uid },
     });
     if (!user && req.user!.email) {
-      const reconnected = await reconnectLegacyDemoProfile(req.user!);
+      const reconnected = await reconnectVerifiedProfile(req.user!);
       if (reconnected) user = reconnected;
       else if (reconnected === false) {
         user = await prisma.user.findUnique({ where: { firebaseUid: req.user!.uid } });

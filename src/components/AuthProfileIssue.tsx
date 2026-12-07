@@ -32,7 +32,7 @@ export default function AuthProfileIssue() {
         </h1>
         <p role="alert" className="text-white/70 leading-relaxed mb-6">
           {conflict
-            ? 'Your email already belongs to a profile, but this sign-in is not connected to it. Use your original sign-in, or contact support to reconnect your existing profile.'
+            ? 'Your email belongs to a profile connected to another active sign-in. Sign out and use your original sign-in method. If that old account was removed, Check again will safely reconnect your verified account.'
             : 'Please try again. We need to check your existing profile before continuing.'}
         </p>
         <div className="flex flex-col gap-3">

@@ -31,3 +31,11 @@ dist-ssr
 .env.*
 !.env.example
 !**/.env.example
+
+# Local demo uploads and generated review output (never release artifacts)
+backend/uploads/videos/post_demo_*.mp4
+docs/reviews/dependency-*.json
+docs/reviews/remaining-*.json
+docs/reviews/space-browser-check.cjs
+docs/reviews/space-migration-check.cjs
+docs/reviews/space-vite.config.mts

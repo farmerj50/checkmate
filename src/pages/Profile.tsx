@@ -20,6 +20,7 @@ import VideoRecorder from '../components/VideoRecorder';
 import VideoEditorModal from '../components/VideoEditorModal';
 import AsyncState from '../components/ui/AsyncState';
 import { calculateAge, normalizeAssetUrl } from '../utils/helpers';
+import { SpaceEntry } from '../features/space/SpaceEntry';
 
 const INTERESTS = [
   'Travel', 'Music', 'Fitness', 'Cooking', 'Photography', 'Art', 'Reading',
@@ -922,6 +923,7 @@ export default function Profile() {
           </button>
         </motion.div>
 
+        <SpaceEntry />
         <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-[#0f172a]/80 p-4 shadow-2xl shadow-[#000000]/30 backdrop-blur-xl md:flex-row md:items-center md:justify-between lg:px-6 lg:py-5">
           <div>
             <p className="text-sm text-white/70">

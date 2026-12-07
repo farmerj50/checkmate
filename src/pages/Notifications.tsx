@@ -1,19 +1,40 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Loader2, Heart, UserPlus, MessageCircle } from 'lucide-react';
+import { Bell, Loader2, Heart, UserPlus, MessageCircle, DoorOpen, Gavel, Trophy, CalendarCheck, Info } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { normalizeAssetUrl } from '../utils/helpers';
 import { getSocket } from '../lib/socket';
 import { useAuth } from '../contexts/auth';
 import { socialService } from '../services/social';
+import DateConfirmationPrompt from '../components/DateConfirmationPrompt';
 import type { SocialNotification } from '../types';
 
-const TYPE_META: Record<SocialNotification['type'], { icon: typeof Heart; color: string; label: string }> = {
+type NotificationMeta = {
+  icon: typeof Heart; color: string; label: string;
+  /** Full sentence with no actor name in front (system notices). */
+  standalone?: boolean;
+};
+
+const TYPE_META: Record<SocialNotification['type'], NotificationMeta> = {
   NEW_FOLLOWER:   { icon: UserPlus,       color: '#8b5cf6', label: 'started following you' },
   POST_LIKED:     { icon: Heart,          color: '#ff4d8d', label: 'liked your post' },
   POST_COMMENTED: { icon: MessageCircle,  color: '#06b6d4', label: 'commented on your post' },
   NEW_MATCH:      { icon: Heart,          color: '#f59e0b', label: 'matched with you 💕' },
 };
+
+// Types the backend sends that the shared SocialNotification union doesn't
+// list (kept additive-only). Unknown future types use FALLBACK_META rather
+// than crashing the whole list.
+const AUCTION_TYPES = new Set(['AUCTION_ENTRANCE_REQUEST', 'AUCTION_ENTRANCE_ACCEPTED', 'AUCTION_WON', 'AUCTION_BID_NOT_SELECTED', 'ACCOUNTABILITY_RESTRICTED']);
+const EXTRA_TYPE_META: Record<string, NotificationMeta> = {
+  AUCTION_ENTRANCE_REQUEST:  { icon: DoorOpen, color: '#8b5cf6', label: 'asked to join your date auction' },
+  AUCTION_ENTRANCE_ACCEPTED: { icon: Gavel,    color: '#ff4d8d', label: 'let you into their date auction — pitch your date' },
+  AUCTION_WON:               { icon: Trophy,   color: '#f59e0b', label: "picked your date plan — it's a match 💕" },
+  AUCTION_BID_NOT_SELECTED:  { icon: Gavel,    color: '#6b7280', label: "wrapped up their auction. Your plan wasn't picked this time" },
+  DATE_CONFIRMATION_PROMPT:  { icon: CalendarCheck, color: '#10b981', label: '— quick check-in about your date' },
+  ACCOUNTABILITY_RESTRICTED: { icon: Info, color: '#d97706', label: 'Your date auction access changed after a missed date. Tap to see what that means.', standalone: true },
+};
+const FALLBACK_META: NotificationMeta = { icon: Bell, color: '#6b7280', label: 'sent you an update' };
 
 export default function Notifications() {
   const navigate = useNavigate();
@@ -48,6 +69,7 @@ export default function Notifications() {
 
   function handleTap(n: SocialNotification) {
     if (n.matchId) navigate('/matches');
+    else if (AUCTION_TYPES.has(n.type)) navigate('/auctions');
     else if (n.postId) navigate(`/post/${n.postId}`);
     else if (n.actor?.id) navigate(`/profile/${n.actor.id}`);
   }
@@ -82,18 +104,23 @@ export default function Notifications() {
       ) : (
         <div>
           {notifications.map((n, i) => {
-            const meta   = TYPE_META[n.type];
+            const meta   = TYPE_META[n.type] ?? EXTRA_TYPE_META[n.type as string] ?? FALLBACK_META;
             const Icon   = meta.icon;
             const avatar = normalizeAssetUrl(n.actor?.profilePictures?.[0]);
 
+            const isPrompt = (n.type as string) === 'DATE_CONFIRMATION_PROMPT' && !!n.matchId;
+
             return (
-              <motion.button
+              <motion.div
                 key={n.id}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.03 }}
+                className={`border-b border-white/5 ${!n.isRead ? 'bg-white/4' : ''}`}
+              >
+              <button
                 onClick={() => handleTap(n)}
-                className={`w-full flex items-center gap-3 px-4 py-4 border-b border-white/5 hover:bg-white/3 transition ${!n.isRead ? 'bg-white/4' : ''}`}
+                className="w-full flex items-center gap-3 px-4 py-4 hover:bg-white/3 transition"
               >
                 {/* Avatar */}
                 <div className="relative flex-none">
@@ -111,8 +138,12 @@ export default function Notifications() {
                 {/* Text */}
                 <div className="flex-1 text-left min-w-0">
                   <p className="text-white text-sm leading-snug">
-                    <span className="font-semibold">{n.actor?.firstName ?? 'Someone'}</span>
-                    {' '}{meta.label}
+                    {meta.standalone ? meta.label : (
+                      <>
+                        <span className="font-semibold">{n.actor?.firstName ?? 'Someone'}</span>
+                        {' '}{meta.label}
+                      </>
+                    )}
                   </p>
                   <p className="text-white/30 text-xs mt-0.5">
                     {new Date(n.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
@@ -122,7 +153,14 @@ export default function Notifications() {
                 {!n.isRead && (
                   <div className="w-2 h-2 rounded-full bg-[#ff4d8d] flex-none" />
                 )}
-              </motion.button>
+              </button>
+              {/* Answered right here, not behind a link. */}
+              {isPrompt && (
+                <div className="px-4 pb-4 pl-[4.25rem]">
+                  <DateConfirmationPrompt matchId={n.matchId!} otherName={n.actor?.firstName} />
+                </div>
+              )}
+              </motion.div>
             );
           })}
         </div>

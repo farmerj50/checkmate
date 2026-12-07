@@ -152,3 +152,61 @@ export interface MatchingAlgorithmResult {
     preferenceScore: number;
   };
 }
+
+// ── Date auctions ─────────────────────────────────────────────────────────────
+
+export type AuctionStatus = 'OPEN' | 'RESOLVED' | 'EXPIRED';
+export type BidStatus = 'ACTIVE' | 'REJECTED' | 'WON';
+export type BidSource = 'POOL' | 'ENTRANCE';
+export type EntranceRequestStatus = 'PENDING' | 'ACCEPTED' | 'DENIED';
+
+export interface AuctionBidTeaser {
+  id: string;
+  teaser: string;
+  source: BidSource;
+}
+export interface DateAuctionSummary {
+  id: string;
+  host: PublicUser;
+  status: AuctionStatus;
+  opensAt: string;
+  closesAt: string;
+  bidCount: number;
+  teasers: AuctionBidTeaser[];
+}
+export interface AuctionBidFull {
+  id: string;
+  bidderId: string;
+  text: string;
+  source: BidSource;
+  status: BidStatus;
+  createdAt: string;
+}
+/** A bid as the host sees it: full text plus the bidder's public profile. */
+export interface AuctionHostBid extends AuctionBidFull {
+  bidder: PublicUser;
+}
+export interface AuctionEntranceRequestItem {
+  id: string;
+  requester: PublicUser;
+  status: EntranceRequestStatus;
+  createdAt: string;
+}
+
+// ── Date confirmation & no-show accountability ────────────────────────────────
+
+export type DateConfirmationStatus = 'PENDING' | 'CONFIRMED_BOTH' | 'NO_SHOW_REPORTED' | 'SILENT';
+export type AccountabilityTier = 'NONE' | 'REDUCED_CAPACITY' | 'HOSTING_BLOCKED' | 'ESCALATED';
+
+export interface DateConfirmationItem {
+  id: string;
+  matchId: string;
+  status: DateConfirmationStatus;
+  windowClosesAt: string;
+  respondedByMe: boolean;
+}
+export interface AccountabilityStatus {
+  tier: AccountabilityTier;
+  activeRecordCount: number;
+  earliestExpiresAt: string | null;
+}

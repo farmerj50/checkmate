@@ -43,4 +43,5 @@ export const api = {
   // body is optional — DELETE /social/posts/:id/reactions needs one (which
   // emoji to remove); every existing DELETE call site keeps working unchanged.
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
 };
